@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121b19">
+  <meta name="description" content="A research harness for measuring scroll and viewport changes in embedded browsers.">
+  <title>ScrollStability</title>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell">
+      <a class="brand" href="./"><span aria-hidden="true"></span>ScrollStability</a>
+      <button id="results" class="quiet" disabled>Session charts</button>
+    </div>
+  </header>
+  <main>
+    <section class="shell setup" id="controls">
+      <p class="kicker">iOS WebView research</p>
+      <h1>Scroll stability lab</h1>
+      <p class="intro">Measure what changes when you reverse scroll direction and the browser toolbar moves.</p>
+      <form id="configuration" class="configuration" method="get">
+        <label>Scenario<select name="scenario"></select></label>
+        <label>Comparison mode<select name="mode"></select></label>
+        <button>Apply</button>
+      </form>
+      <section class="instrument" aria-label="Session recorder">
+        <div class="instrument-head">
+          <h2>Session recorder</h2>
+          <span id="status" class="status" role="status">Idle</span>
+        </div>
+        <p>Start recording, then swipe in the test area. Return here to stop. On desktop, press Escape to stop in place.</p>
+        <div class="actions">
+          <button id="record" class="primary">Start recording</button>
+          <button id="clear" disabled>Clear session</button>
+          <button id="json" disabled>Export JSON</button>
+          <button id="csv" disabled>Export CSV</button>
+        </div>
+        <details id="diagnostics" open>
+          <summary>Live diagnostics</summary>
+          <dl id="metrics" class="metrics">
+            <div><dt>Elapsed</dt><dd id="elapsed">0.0 s</dd></div>
+            <div><dt>Direction</dt><dd id="direction">Still</dd></div>
+            <div><dt>Scroll Y</dt><dd id="position">0 px</dd></div>
+            <div><dt>Window</dt><dd id="viewport">—</dd></div>
+            <div><dt>Visual viewport</dt><dd id="visual">—</dd></div>
+            <div><dt>Reversals</dt><dd id="reversals">0</dd></div>
+            <div><dt>Anomaly signals</dt><dd id="anomalies">0</dd></div>
+          </dl>
+          <p>Signals mark geometry changes, large deltas and long frames for review.</p>
+        </details>
+        <details id="settings">
+          <summary>Device details and thresholds</summary>
+          <form id="metadata" class="metadata">
+            <label>Device<input name="device" placeholder="iPhone model"></label>
+            <label>iOS version<input name="iosVersion"></label>
+            <label>Browser<input name="browser" placeholder="e.g. Telegram"></label>
+            <label>Browser or app version<input name="browserVersion"></label>
+            <label>Engine, if known<input name="engine"></label>
+            <label>Direction deadband (px)<input name="minDelta" type="number" min="0.01" step="any" value="0.5" required></label>
+            <label>Large scroll delta (px)<input name="largeDelta" type="number" min="1" step="any" value="100" required></label>
+            <label>Long frame (ms)<input name="longFrame" type="number" min="1" step="any" value="50" required></label>
+            <label>Geometry change (px)<input name="geometryDelta" type="number" min="0.01" step="any" value="1" required></label>
+          </form>
+        </details>
+      </section>
+      <div class="corridor"><h2 id="scene-title"></h2><a href="#scene">Go to test area ↓</a></div>
+    </section>
+    <div id="scene" class="scene shell"></div>
+  </main>
+  <dialog id="dashboard" aria-labelledby="charts-title">
+    <form method="dialog"><button>Close charts</button></form>
+    <h2 id="charts-title">Session charts</h2>
+    <div id="charts"></div>
+  </dialog>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
