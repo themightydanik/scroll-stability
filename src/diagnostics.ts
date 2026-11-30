@@ -27,6 +27,7 @@ export interface Sample extends Geometry {
 const signals = ['large-scroll-delta', 'long-frame', 'document-height', 'viewport-change'] as const
 type Signal = typeof signals[number]
 type EventKind = Signal | 'reversal' | 'scroll' | 'resize' | 'visual-scroll' | 'visual-resize' |
+  'touch-reversal' | 'visual-offset-top' | 'visual-page-top' | 'controls-height' |
   'visibility' | 'gallery-filter' | 'gallery-load' | 'orientation'
 export interface RecordEvent { t: number; kind: EventKind; detail?: string | number }
 export interface Environment {
@@ -49,7 +50,7 @@ export interface Session {
   thresholds: typeof defaults
   samples: Sample[]
   events: RecordEvent[]
-  summary: { elapsedMs: number; reversals: number; anomalies: number; droppedEvents: number; capped: boolean }
+  summary: { elapsedMs: number; reversals: number; touchReversals: number; anomalies: number; droppedEvents: number; capped: boolean }
 }
 
 export function viewportChange(before: Geometry, after: Geometry, threshold: number) {
@@ -77,14 +78,16 @@ export function createRecorder(
     ).join('-'),
     ...metadata, startedAt: new Date().toISOString(), thresholds: { ...thresholds },
     samples: [], events: [],
-    summary: { elapsedMs: 0, reversals: 0, anomalies: 0, droppedEvents: 0, capped: false },
+    summary: { elapsedMs: 0, reversals: 0, touchReversals: 0, anomalies: 0, droppedEvents: 0, capped: false },
   }
   let lastDirection: Direction = 'still'
   let viewportReference: Sample | undefined
   let documentHeight: number | undefined
+  const visualReferences = new Map<'visualOffsetTop' | 'visualPageTop', number>()
   function event(t: number, kind: EventKind, detail?: string | number) {
     if (session.events.length < limits.events) session.events.push({ t, kind, detail })
     else session.summary.droppedEvents++
+    if (kind === 'touch-reversal') session.summary.touchReversals++
     if (kind === 'reversal') session.summary.reversals++
     if ((signals as readonly string[]).includes(kind)) session.summary.anomalies++
   }
@@ -110,6 +113,22 @@ export function createRecorder(
         viewportReference = current
       }
     } else viewportReference = current
+    for (const [key, kind] of [
+      ['visualOffsetTop', 'visual-offset-top'], ['visualPageTop', 'visual-page-top'],
+    ] as const) {
+      const value = current[key]
+      if (value === null) {
+        visualReferences.delete(key)
+        continue
+      }
+      const reference = visualReferences.get(key) ?? value
+      const delta = value - reference
+      if (!visualReferences.has(key)) visualReferences.set(key, value)
+      if (Math.abs(delta) >= thresholds.geometryDelta) {
+        event(t, kind, delta)
+        visualReferences.set(key, value)
+      }
+    }
     documentHeight ??= current.scrollHeight
     const documentDelta = current.scrollHeight - documentHeight
     if (Math.abs(documentDelta) >= thresholds.geometryDelta) {

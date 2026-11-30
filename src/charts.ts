@@ -11,12 +11,13 @@ export function showCharts(root: HTMLElement, session: Session) {
     environment.browserVersion, environment.engine, environment.orientation,
   ].filter(Boolean).join(' · ')
   const stats = document.createElement('p')
-  stats.textContent = `${session.samples.length} samples · ${summary.reversals} reversals · ${summary.anomalies} signals`
+  stats.textContent = `${session.samples.length} samples · ${summary.reversals} scroll Y reversals · ${summary.touchReversals} finger reversals · ${summary.anomalies} signals`
   const legend = document.createElement('p')
-  legend.textContent = 'Blue bands mark reversals. Orange bands mark anomaly signals. Viewport values use CSS pixels.'
+  legend.textContent = 'Blue marks scroll Y reversals. Purple marks finger reversals. Orange marks anomaly signals. Green marks changes in the plotted visual viewport offset. Viewport values use CSS pixels.'
   root.append(description, stats, legend)
   for (const [key, title] of [
-    ['scrollY', 'Scroll position'], ['innerHeight', 'Window height'], ['visualHeight', 'Visual viewport height'],
+    ['scrollY', 'Scroll position'], ['innerHeight', 'Window height'], ['visualHeight', 'Visual viewport height'], ['visualOffsetTop', 'Visual viewport offsetTop'],
+    ['visualPageTop', 'Visual viewport pageTop'],
   ] as const) {
     const figure = document.createElement('figure')
     const caption = document.createElement('figcaption')
@@ -45,10 +46,15 @@ export function showCharts(root: HTMLElement, session: Session) {
     const x = (t: number) => 16 + t / duration * (canvas.width - 32)
     const y = (v: number) => 20 + (1 - (v - min) / Math.max(1, max - min)) * (canvas.height - 40)
     for (const event of session.events) {
-      if (event.kind === 'reversal') ctx.fillStyle = '#257ba6'
-      else if (['large-scroll-delta', 'long-frame', 'document-height', 'viewport-change'].includes(event.kind)) ctx.fillStyle = '#b05324'
-      else continue
-      ctx.fillRect(x(event.t), event.kind === 'reversal' ? 0 : canvas.height - 10, 4, 10)
+      const offset = (key === 'visualOffsetTop' && event.kind === 'visual-offset-top') ||
+        (key === 'visualPageTop' && event.kind === 'visual-page-top')
+      const lane = event.kind === 'reversal' ? 0 : event.kind === 'touch-reversal' ? 12 :
+        offset ? canvas.height - 22 :
+        ['large-scroll-delta', 'long-frame', 'document-height', 'viewport-change'].includes(event.kind) ?
+          canvas.height - 10 : null
+      if (lane === null) continue
+      ctx.fillStyle = lane === 0 ? '#257ba6' : lane === 12 ? '#86449a' : offset ? '#26805c' : '#b05324'
+      ctx.fillRect(x(event.t), lane, 6, 10)
     }
     ctx.strokeStyle = '#285c4c'
     ctx.lineWidth = 4

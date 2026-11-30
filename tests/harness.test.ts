@@ -3,6 +3,7 @@ import { configuration, modes, scenarios } from '../src/config'
 import { createRecorder, viewportChange, type Geometry } from '../src/diagnostics'
 import { csv, json } from '../src/export'
 import { mounts } from '../src/scenes'
+import { createTouchDirection } from '../src/touch-direction'
 
 const geometry: Geometry = {
   scrollY: 0, innerWidth: 390, innerHeight: 700, clientHeight: 700, scrollHeight: 4000,
@@ -93,5 +94,52 @@ describe('exports', () => {
     expect(rows[3]).toContain('"event","resize","","40"')
     expect(rows[3]).toContain('"iPhone, ""test"""')
     expect(rows[3]).toContain('"\'=test"')
+  })
+})
+
+describe('visual viewport translation', () => {
+  it('records offsetTop and pageTop independently, even with a dimension change', () => {
+    const recorder = createRecorder(metadata)
+    recorder.sample(0, geometry, null)
+    recorder.sample(16, { ...geometry, visualOffsetTop: 3 }, 16)
+    recorder.sample(32, { ...geometry, visualOffsetTop: 3, visualPageTop: 21, visualHeight: 670 }, 16)
+    expect(recorder.session.events).toEqual([
+      { t: 16, kind: 'visual-offset-top', detail: 3 },
+      { t: 32, kind: 'viewport-change', detail: 'visual-only' },
+      { t: 32, kind: 'visual-page-top', detail: 21 },
+    ])
+    expect(recorder.session.summary.anomalies).toBe(1)
+    expect(csv(recorder.session)).toContain('"visual-offset-top"')
+  })
+
+  it('accumulates subthreshold movement and rebaselines when the API is unavailable', () => {
+    const recorder = createRecorder(metadata)
+    recorder.sample(0, geometry, null)
+    recorder.sample(16, { ...geometry, visualPageTop: 0.6 }, 16)
+    recorder.sample(32, { ...geometry, visualPageTop: 1.2 }, 16)
+    recorder.sample(48, { ...geometry, visualPageTop: null }, 16)
+    recorder.sample(64, { ...geometry, visualPageTop: 30 }, 16)
+    expect(recorder.session.events).toEqual([{ t: 32, kind: 'visual-page-top', detail: 1.2 }])
+  })
+})
+
+describe('finger input', () => {
+  it('records finger reversals independently of document reversals', () => {
+    const finger = createTouchDirection()
+    const recorder = createRecorder(metadata)
+    finger.start(100)
+    expect(finger.move(96)).toBeUndefined()
+    expect(finger.move(90)).toBeUndefined()
+    finger.end()
+    expect(finger.move(120)).toBeUndefined()
+    finger.start(40)
+    const direction = finger.move(55)
+    expect(direction).toBe('down')
+    recorder.event(25, 'touch-reversal', direction)
+    recorder.sample(32, geometry, null)
+    expect(recorder.session.summary).toMatchObject({ reversals: 0, touchReversals: 1 })
+    finger.reset()
+    finger.start(80)
+    expect(finger.move(60)).toBeUndefined()
   })
 })

@@ -80,3 +80,4 @@ dialog canvas { width: 100%; height: auto; display: block; }
   .configuration button { justify-self: start; }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+summary[aria-disabled="true"] { cursor: default; }

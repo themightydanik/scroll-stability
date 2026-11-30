@@ -16,7 +16,7 @@ const results = select<HTMLButtonElement>('results')
 const json = select<HTMLButtonElement>('json')
 const csv = select<HTMLButtonElement>('csv')
 const dashboard = select<HTMLDialogElement>('dashboard')
-const counters = ['elapsed', 'direction', 'position', 'viewport', 'visual', 'reversals', 'anomalies']
+const counters = ['elapsed', 'direction', 'position', 'viewport', 'visual', 'reversals', 'touch-reversals', 'anomalies']
 const fields = Object.fromEntries(counters.map(id => [id, select(id)]))
 let session: Session | undefined
 let recording: ReturnType<typeof record> | undefined
@@ -37,23 +37,32 @@ function render() {
     `${((summary?.elapsedMs ?? 0) / 1000).toFixed(1)} s`, latest.direction ?? 'Still',
     `${Math.round(latest.scrollY)} px`, `${latest.innerWidth} × ${latest.innerHeight}`,
     latest.visualHeight === null ? 'Unavailable' : `${Math.round(latest.visualWidth!)} × ${Math.round(latest.visualHeight)}`,
-    String(summary?.reversals ?? 0), String(summary?.anomalies ?? 0),
+    String(summary?.reversals ?? 0), String(summary?.touchReversals ?? 0), String(summary?.anomalies ?? 0),
   ]
   counters.forEach((id, index) => {
     if (fields[id].textContent !== values[index]) fields[id].textContent = values[index]
   })
 }
 
-function sync() {
-  for (const button of [clear, results, json, csv]) button.disabled = !session || !!recording
+function sync(active = !!recording) {
+  for (const button of [clear, results, json, csv]) button.disabled = !session || active
   for (const field of [...config.elements, ...metadata.elements]) {
-    if (field instanceof HTMLElement) field.toggleAttribute('disabled', !!recording)
+    if (field instanceof HTMLElement) field.toggleAttribute('disabled', active)
   }
-  recordButton.textContent = recording ? 'Stop recording' : 'Start recording'
+  recordButton.textContent = active ? 'Stop recording' : 'Start recording'
   const status = select('status')
-  status.textContent = recording ? 'Recording' : session?.summary.capped ? 'Sample limit reached' : session ? 'Recorded' : 'Idle'
-  status.classList.toggle('active', !!recording)
+  status.textContent = active ? 'Recording' : session?.summary.capped ? 'Sample limit reached' : session ? 'Recorded' : 'Idle'
+  status.classList.toggle('active', active)
+  for (const id of ['diagnostics', 'settings']) {
+    select(id).querySelector('summary')!.setAttribute('aria-disabled', String(active))
+  }
   render()
+}
+
+for (const id of ['diagnostics', 'settings']) {
+  select(id).querySelector('summary')!.addEventListener('click', event => {
+    if (recording) event.preventDefault()
+  })
 }
 
 recordButton.addEventListener('click', () => {
@@ -82,13 +91,13 @@ recordButton.addEventListener('click', () => {
     },
   }, thresholds)
   session = recorder.session
-  recording = record(recorder, finished => {
+  sync(true)
+  recording = record(recorder, select('scene'), select('controls'), finished => {
     if (finished) {
       recording = undefined
       sync()
     } else if (select<HTMLDetailsElement>('diagnostics').open) render()
   })
-  sync()
 })
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') recording?.stop()

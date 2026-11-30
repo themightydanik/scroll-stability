@@ -15,7 +15,7 @@ In notes, include number of reversals attempted, thresholds if changed, timestam
 
 ## Harness verification
 
-The Chromium smoke test uses scripted scrolling. It checks all 15 scenario-mode URLs, mobile width, sticky resize behavior, gallery interactions, recording and reversals, charts, both downloads, and clearing a session. Its generated charts are software verification artifacts.
+The Chromium smoke test uses scripted scrolling. It checks all 15 scenario-mode URLs, mobile width, sticky resize behavior, gallery interactions, separate finger and scroll reversals, viewport offset charts, stable recorder layout during capture, a deliberately induced controls-height marker, both downloads, and clearing a session. Physical Telegram iOS export behavior is pending. Its generated charts are software verification artifacts.
 
 - [Desktop setup](../screenshots/desktop.png)
 - [Mobile-width setup](../screenshots/mobile.png)
